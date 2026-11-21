@@ -2,7 +2,7 @@
 
 > **一句话**：给你的 DSH 输入框工具栏装一个「总开关面板」——把那些你可能一年用一次、却天天占着地方的按钮收起来，想用的时候一条命令全放回来。
 
-[![版本](https://img.shields.io/badge/version-0.3.1-blue)](https://github.com/duma520/dsh-composer-butler/releases)
+[![版本](https://img.shields.io/badge/version-0.4.0-blue)](https://github.com/duma520/dsh-composer-butler/releases)
 [![许可](https://img.shields.io/badge/license-BSD--3--Clause-green)](LICENSE)
 [![平台](https://img.shields.io/badge/platform-DSH%20Web%20GUI-purple)](https://github.com/duma520/dsh-composer-butler)
 [![构建](https://img.shields.io/badge/build-%E9%9B%B6%E6%9E%84%E5%BB%BA-brightgreen)](https://github.com/duma520/dsh-composer-butler)
@@ -36,6 +36,7 @@
   - [3.4 勾上之后发生什么](#34-勾上之后发生什么)
   - [3.5 「重复」徽章是什么](#35-重复徽章是什么)
   - [3.6 按钮显示位置（v0.3.0 新增）](#36-按钮显示位置v030-新增)
+  - [3.7 其他插件浮层：隐藏「管理员权限」（v0.4.0 新增）](#37-其他插件浮层隐藏管理员权限v040-新增)
 - [四、五个手把手场景](#四五个手把手场景)
   - [场景 1：把用不上的按钮全收起来](#场景-1把用不上的按钮全收起来)
   - [场景 2：某个按钮突然不见了，怎么找回来](#场景-2某个按钮突然不见了怎么找回来)
@@ -61,8 +62,10 @@
   - [6.7 host / client 两个半身](#67-host--client-两个半身)
   - [6.8 为什么零构建](#68-为什么零构建)
   - [6.9 一次完整生命周期](#69-一次完整生命周期)
+  - [6.10 位置门控：AnchorGate](#610-位置门控anchorgatev030)
+  - [6.11 浮层隐藏：为什么只能按节点隐藏](#611-浮层隐藏为什么只能按节点隐藏v040)
 - [七、排错手册](#七排错手册)
-- [八、FAQ（18 问）](#八faq18-问)
+- [八、FAQ（20 问）](#八faq20-问)
 - [九、已知限制与安全说明](#九已知限制与安全说明)
 - [十、目录结构、测试与开发](#十目录结构测试与开发)
 - [十一、版本更新简介](#十一版本更新简介)
@@ -81,6 +84,8 @@ DSH 的输入框上方、下方、两侧，会挂着很多插件塞进来的小�
 **这个插件给你一个「⋯」按钮。点开它，是一个清单，列出输入框工具栏里现在有哪些控件；不想要的，勾上就立刻从界面上消失；想要的，取消勾选就回来。它会记住你的选择，下次打开还在。**
 
 v0.3.0 起还多了一件事：**这个「⋯」本身出现在哪，也由你定**。工具栏那一行被挤掉/不渲染时，把它挪到侧栏底部、会话标题右侧，或者干脆变成一个右下角悬浮球——详见 [3.6](#36-按钮显示位置v030-新增)。
+
+v0.4.0 起又多第二件事：**别人插件挂在页面上的常驻浮层也能收掉**，比如右下角那个一直赖着的「管理员权限」图标、CE 任务的进度条——详见 [3.7](#37-其他插件浮层隐藏管理员权限v040-新增)。
 
 ### 1.2 一个类比
 
@@ -600,6 +605,64 @@ slot "conversation.input.permission" is single
 
 ---
 
+### 3.7 其他插件浮层：隐藏「管理员权限」（v0.4.0 新增）
+
+#### 它解决什么问题
+
+DSH 界面右下角有一个常驻的**「管理员权限」图标**——那是 `dsh-get-admin` 插件在提权后挂上去的，只要提权助手还活着就一直显示，**该插件自己没有提供任何隐藏开关**。
+
+同类问题还有 `dsh-ce-tools` 的**任务进度条**：任务跑起来就浮出来，跑完才收回去。
+
+这两个东西都**不在任何插槽（slot）里**——它们是插件直接 `document.body.appendChild()` 挂到页面上的。所以 3.6 那套「按插槽锚点隐藏子元素」的办法对它们**完全无效**，必须走另一条路：按节点隐藏。
+
+v0.4.0 在面板里加了第三个分区「**其他插件浮层**」。
+
+```
+┌──────────────────────────────────────────────┐
+│ 其他插件浮层（勾上即隐藏，误关后果见右）        │
+├──────────────────────────────────────────────┤
+│ ☐ 管理员权限（右下角常驻）                     │
+│        dsh-get-admin · 隐藏后「＋」菜单里仍有…  │
+│ ☐ CE 任务进度条                                │
+│        dsh-ce-tools · 只在跑任务时出现，隐藏…  │
+└──────────────────────────────────────────────┘
+```
+
+#### 逐项说明
+
+| 项 | 来源插件 | 挂载 selector | 勾上之后 | 代价（右侧灰字写的就是这个） |
+|---|---|---|---|---|
+| 管理员权限（右下角常驻） | `dsh-get-admin` | `#get-admin-layer` | 右下角那个图标消失 | **释放权限的图形入口没了**。「＋」菜单里仍有「取消管理员权限」指令（`dsh-get-admin/lib/client.js:420-434`），功能不丢，只是多一层 |
+| CE 任务进度条 | `dsh-ce-tools` | `#dsh-ce-progress-layer` | 跑 CE 任务时不再有进度条 | **任务静默执行**，你看不到进度也不知道什么时候结束 |
+
+两项**默认都不勾**——它们不是「烦人的按钮」，隐藏了确实会损失信息。
+
+#### 为什么要单独一个分区，不并进控件清单
+
+三个理由，都是「混在一起会出事」：
+
+1. **机制不同**：控件清单是「给插槽锚点里的子元素打属性」，浮层是「按 CSS selector 找 body 上的节点」，一个是结构寻址、一个是全局寻址；
+2. **方向相反会撞车**：控件清单是「勾上=隐藏」，浮层也是「勾上=隐藏」，语义一致但作用对象完全不同——混在一起用户会以为「勾了管理员权限，输入框那些按钮也受它管」；
+3. **代价不对称**：隐藏一个输入框按钮零代价，隐藏管理员权限图标有信息损失。放在一起，用户会按「零代价」的心态去勾有代价的项。
+
+#### 为什么 `session-manager` 那个没被列进来
+
+本机还有一个插件也往 `document.body` 挂节点：`dsh-session-manager` 的 `#dsh-session-manager-overlay-root`。**它被刻意排除**，原因写在这里，免得以后有人「顺手补上」：
+
+那个节点是会话管理器**全部弹窗的透明承载根**——`position:fixed; width:100%; height:100%; pointerEvents:none`。它自己不可见（透明、不吃点击），所有弹窗都挂在它里面。
+
+把它隐藏掉，等于**一次性关掉会话管理器的全部界面**：点开管理器毫无反应、看不见任何东西、也看不出原因。这不是「可关闭的浮层」，这是「承载容器」。收录它不叫增加功能，叫埋雷。
+
+#### 收录标准（以后想加新项时按这三条判）
+
+1. 必须是**常驻可见**的浮层（用户会抱怨「关不掉」的那种）；
+2. 必须能被 `display:none!important` 压住（对方不能写内联 `!important` 的 display，否则压不住）；
+3. 隐藏它**不能连带毁掉对方的核心功能**（只是少一个入口/指示，不是整块失灵）。
+
+三条都满足才收录，且**必须在 `hint` 里写明代价**。技术细节见 [6.11](#611-浮层隐藏为什么只能按节点隐藏v040)。
+
+---
+
 ## 四、五个手把手场景
 
 ### 场景 1：把用不上的按钮全收起来
@@ -649,7 +712,7 @@ slot "conversation.input.permission" is single
 
 | 文件 | 谁写 | 内容 | 能删吗 |
 |---|---|---|---|
-| `state.json` | client → `POST /state` | 你的隐藏清单（`hidden`）+ 按钮位置清单（`anchors`） | 能删（等于全部恢复显示、位置回默认） |
+| `state.json` | client → `POST /state` | 你的隐藏清单（`hidden`）+ 按钮位置清单（`anchors`）+ 浮层隐藏清单（`overlays`） | 能删（等于全部恢复显示、位置回默认、浮层全部回来） |
 | `scan.json` | client → `POST /scan` | 界面侦察快照（诊断用） | 能删（会自动重建） |
 | `rules.json` | 外部 POST `/rules` | 预留的特征表 | 能删（当前 client 不读它） |
 
@@ -666,6 +729,9 @@ slot "conversation.input.permission" is single
   "anchors": [
     "conversation.composer.dock"
   ],
+  "overlays": [
+    "get-admin-layer"
+  ],
   "updatedAt": "2026-11-10T10:36:56.798Z"
 }
 ```
@@ -674,16 +740,18 @@ slot "conversation.input.permission" is single
 |---|---|---|---|
 | `hidden` | 字符串数组 | 要隐藏的控件身份 key | 不是数组 → client 解析失败，按空清单处理（等于全部显示） |
 | `anchors` | 字符串数组 | 本插件 `⋯` 按钮出现在哪些位置（v0.3.0 新增） | 不是数组 → 按默认值 `["conversation.composer.dock"]`；含未知 id → 逐项过滤掉，不认识的忽略 |
+| `overlays` | 字符串数组 | 要隐藏的其他插件浮层 id（v0.4.0 新增），只认 `get-admin-layer` / `dsh-ce-progress-layer` | 不是数组 → 按空清单处理（浮层全部显示）；含未知 id → 逐项过滤掉 |
 | `updatedAt` | ISO 8601 字符串 | 最后更新时间 | 只用于展示/排查，写错不崩 |
 
-**两个数组各管一件事，互不影响**：
+**三个数组各管一件事，互不影响**：
 
-- `hidden` 管**别人的控件**（隐藏掉）；
-- `anchors` 管**我们自己的按钮**（出现在哪）。
+- `hidden` 管**别人插槽里的控件**（隐藏掉）；
+- `anchors` 管**我们自己的按钮**（出现在哪）；
+- `overlays` 管**别人挂在 body 上的浮层**（隐藏掉）——和 `hidden` 的区别是作用域：`hidden` 只在插槽里找，`overlays` 在整个页面找。
 
-所以「全部恢复」只清 `hidden`，**不会**把你的位置选择也清掉；想让按钮回到只有一个位置，去面板的「按钮显示位置」区自己取消勾选。
+所以「全部恢复」只清 `hidden`，**不会**把你的位置选择或浮层隐藏清掉；想让按钮回到只有一个位置，去面板的「按钮显示位置」区自己取消勾选；想让浮层回来，去「其他插件浮层」区取消勾选。
 
-> ⚠️ `state.json` 由两个写入方（`hidden` 与 `anchors` 的变更）共用，早期版本并发写会写坏文件（末尾出现重复的 `"updatedAt"` 段，整个 JSON 解析失败）。
+> ⚠️ `state.json` 由三个写入方（`hidden` / `anchors` / `overlays` 的变更）共用，早期版本并发写会写坏文件（末尾出现重复的 `"updatedAt"` 段，整个 JSON 解析失败）。
 > v0.3.0 起 host 端改为**同一路径串行 + 临时文件 rename 原子替换**，12 个并发 POST 压测后文件仍是完整合法 JSON。若你在旧版里见过 `state` 读出来是 `null`，就是这个原因。
 
 **key 的构成**：
@@ -710,6 +778,22 @@ slot "conversation.input.permission" is single
 {
   "capturedAt": "2026-11-10T10:38:59.816Z",
   "hidden": ["…当前的隐藏清单…"],
+  "anchors": ["conversation.composer.dock"],
+  "overlays": ["get-admin-layer"],
+  "overlayHits": [
+    {
+      "id": "get-admin-layer",
+      "selector": "#get-admin-layer",
+      "present": true,
+      "hidden": true
+    },
+    {
+      "id": "dsh-ce-progress-layer",
+      "selector": "#dsh-ce-progress-layer",
+      "present": false,
+      "hidden": false
+    }
+  ],
   "slots": [
     {
       "slot": "conversation.input.dock",
@@ -733,6 +817,13 @@ slot "conversation.input.permission" is single
 |---|---|
 | `capturedAt` | 采集时刻 |
 | `hidden` | 采集时的隐藏清单（快照，不参与判断） |
+| `anchors` | 采集时的按钮位置清单（快照） |
+| `overlays` | 采集时的浮层隐藏清单（快照，v0.4.0 新增） |
+| `overlayHits[]` | **浮层的真实命中情况**（v0.4.0 新增，见下） |
+| `overlayHits[].id` | 浮层 id（与 `state.json` 的 `overlays` 对应） |
+| `overlayHits[].selector` | 用于找节点的 CSS selector |
+| `overlayHits[].present` | 这个节点此刻**在不在 DOM 里** |
+| `overlayHits[].hidden` | 这个节点此刻**是否已被打了隐藏标记** |
 | `slots[].slot` | 槽位名 |
 | `slots[].children[]` | 该槽位下每个控件的信息 |
 | `children[].key` | 身份 key（与 `state.json` 里对应） |
@@ -740,6 +831,13 @@ slot "conversation.input.permission" is single
 | `children[].className` | 类名（截 60 字节，可能是 CSS Module 哈希） |
 | `children[].ariaLabel` / `title` / `text` | 三个候选名称来源（`text` 截 30 字） |
 | `children[].hidden` | 采集时是否处于隐藏状态 |
+
+**为什么要 `overlayHits` 而不是只看 `overlays`**：`overlays` 只是「用户勾了什么」，`overlayHits` 才是「实际发生了什么」。典型场景——你勾了「管理员权限」，但 `dsh-get-admin` 还没挂载（比如还没提权过），此时：
+
+- `overlays` = `["get-admin-layer"]`（勾着）
+- `overlayHits[0].present` = `false`（节点根本不存在）
+
+光看前者会以为「已经生效了，怎么图标还在」，看后者才知道**压根没有节点可隐藏**。所以排查浮层问题一律先看 `overlayHits`。
 
 **采集时机**：页面加载后 2 秒一次 + 每次打开面板一次。
 
@@ -776,8 +874,8 @@ slot "conversation.input.permission" is single
 | 方法 | 路径 | 请求体 | 响应 | 说明 |
 |---|---|---|---|---|
 | `GET` | `/info` | — | `{dataDir, apiBase}` | 查数据目录与 API 前缀 |
-| `GET` | `/state` | — | `{hidden:[…], anchors:[…], updatedAt}`；文件不存在返 `{hidden:[], anchors:[]}` | 读状态 |
-| `POST` | `/state` | `{hidden:[…], anchors:[…], updatedAt}` | `{ok:true}` | 写状态（落 `state.json`，原子写） |
+| `GET` | `/state` | — | `{hidden:[…], anchors:[…], overlays:[…], updatedAt}`；文件不存在返三个空数组 + `updatedAt:null` | 读状态 |
+| `POST` | `/state` | `{hidden:[…], anchors:[…], overlays:[…], updatedAt}` | `{ok:true}` | 写状态（落 `state.json`，原子写） |
 | `GET` | `/scan` | — | `{capturedAt, hidden, slots}`；文件不存在 **404** + `scan.json 尚不存在` | 读扫描快照 |
 | `POST` | `/scan` | 同上 | `{ok:true}` | 上报扫描快照 |
 | `GET` | `/rules` | — | 原样返回 `rules.json` | 读规则表 |
@@ -788,19 +886,22 @@ slot "conversation.input.permission" is single
 
 ```powershell
 # 看数据目录
-Invoke-RestMethod http://127.0.0.1:9603/@duma520/dsh-composer-butler/api/info
+Invoke-RestMethod http://127.0.0.1:60159/@duma520/dsh-composer-butler/api/info
 
-# 看当前隐藏清单
-Invoke-RestMethod http://127.0.0.1:9603/@duma520/dsh-composer-butler/api/state
+# 看当前状态（hidden / anchors / overlays 三个数组 + updatedAt）
+Invoke-RestMethod http://127.0.0.1:60159/@duma520/dsh-composer-butler/api/state
 
-# 一键全部恢复（等价于点面板上的「全部恢复」，只清 hidden，不动 anchors）
+# 一键全部恢复（等价于点面板上的「全部恢复」）
+# 只清 hidden，anchors 与 overlays 保持你要的值；注意这是整体覆盖，三个数组都要给全
 Invoke-RestMethod -Method Post `
-  -Uri http://127.0.0.1:9603/@duma520/dsh-composer-butler/api/state `
+  -Uri http://127.0.0.1:60159/@duma520/dsh-composer-butler/api/state `
   -ContentType 'application/json' `
-  -Body '{"hidden":[],"anchors":["conversation.composer.dock"],"updatedAt":"2026-11-10T00:00:00Z"}'
+  -Body '{"hidden":[],"anchors":["conversation.composer.dock"],"overlays":[],"updatedAt":"2026-11-21T00:00:00Z"}'
 ```
 
-> 端口按你自己的 GUI 地址改（本机默认 9603；本会话实际是 14045，以地址栏为准）。
+> ⚠️ **`POST /state` 是整体覆盖，不是局部合并**。只想清 `hidden` 却漏传 `overlays`，你之前隐藏的浮层会全部显示回来。
+
+> 端口按你自己的 GUI 地址改（历史默认 9603，本会话是 **60159**，以浏览器地址栏为准）。
 
 ### 5.7 浏览器 localStorage 键
 
@@ -808,6 +909,7 @@ Invoke-RestMethod -Method Post `
 |---|---|---|
 | `composer-butler.hidden.v1` | 隐藏清单 JSON | 下次加载会从服务端 `GET /state` 补回（若服务端有）；服务端也没有就全显示 |
 | `composer-butler.anchors.v1` | 按钮位置清单 JSON（v0.3.0 新增） | 下次加载会从服务端 `GET /state` 补回；服务端也没有就回到默认 `["conversation.composer.dock"]` |
+| `composer-butler.overlays.v1` | 浮层隐藏清单 JSON（v0.4.0 新增） | 下次加载会从服务端 `GET /state` 补回；服务端也没有就全部显示（注意：不是「全部隐藏」） |
 
 **为什么同时存两边**：localStorage 保证「刷新立即生效、不用等网络」；服务端保证「换浏览器能补回」。这是规则「设置实时自动保存并持久化」的落地方式。
 
@@ -819,7 +921,8 @@ Invoke-RestMethod -Method Post `
 2. 保持 JSON 合法（用 VSCode 之类带校验的编辑器）。
 3. `hidden` 里的字符串必须与 `scan.json` 里的 `key` **逐字符相同**——多一个空格就失效。
 4. `anchors` 只接受 `ANCHOR_CATALOG` 里那 9 个 id（见 [3.6](#36-按钮显示位置v030-新增)），写别的一律被忽略；写成 `[]` 是合法的，表示「一个输入框附近的 `⋯` 都不要」（设置页与侧栏那两个人口仍在）。
-5. 改完刷新页面。
+5. `overlays` 只接受 `OVERLAY_CATALOG` 里那 2 个 id：`get-admin-layer`、`dsh-ce-progress-layer`（见 [3.7](#37-其他插件浮层隐藏管理员权限v040-新增)），写别的被忽略；`[]` 合法，表示浮层全部显示。
+6. 改完刷新页面。
 
 最稳的做法其实是**别手改**：点面板。手改只在你需要批量清理时才有价值（比如把整个 `hidden` 清空）。
 
@@ -1017,8 +1120,10 @@ window.__ModuleLoader__.load({ id: '@duma520/dsh-composer-butler/client', factor
 │ 5. apply(ctx)：                                     │
 │    ├─ ensureStyle()        注入 CSS                 │
 │    ├─ applyHidden()        套用本地隐藏清单           │
+│    ├─ applyOverlays()      套用本地浮层清单（v0.4.0） │
 │    ├─ 本地无隐藏清单 → GET /state 补一次             │
 │    ├─ 本地无位置清单 → GET /state 补一次（v0.3.0）   │
+│    ├─ 本地无浮层清单 → GET /state 补一次（v0.4.0）   │
 │    ├─ MutationObserver    开始盯着 DOM               │
 │    └─ slots.inject 12 处：                          │
 │         · composer.dock / settings.section /        │
@@ -1029,16 +1134,20 @@ window.__ModuleLoader__.load({ id: '@duma520/dsh-composer-butler/client', factor
 └────────────────────────────────────────────────────┘
                      ↓
 ┌─ 你点「⋯」 ────────────────────────────────────────┐
-│ 7. 扫 DOM → 渲染「位置选择区 + 控件清单」            │
+│ 7. 扫 DOM → 渲染「位置选择区 + 浮层区 + 控件清单」    │
 │ 8. 每次打开都再 reportScan() 一次                    │
 │ 9. 勾控件 → commitHidden()：                        │
 │    writeLocal → POST /state → applyHidden → 重渲染   │
 │ 10. 勾位置 → commitAnchors()：                      │
 │    writeLocal → POST /state → bumpAnchors → 重渲染   │
+│ 11. 勾浮层 → commitOverlays()（v0.4.0）：            │
+│    writeLocal → POST /state → applyOverlays → 重渲染 │
 └────────────────────────────────────────────────────┘
                      ↓
 ┌─ 你切会话 / 重渲染 ────────────────────────────────┐
-│ 11. MutationObserver 触发（60ms 节流）→ applyHidden  │
+│ 12. MutationObserver 触发（60ms 节流）→             │
+│     hidden 非空 → applyHidden                       │
+│     overlays 非空 → applyOverlays（v0.4.0）         │
 └────────────────────────────────────────────────────┘
 ```
 
@@ -1072,11 +1181,85 @@ setTick(n => n + 1)   // 而不是 setAnchors(new Set(anchorSet))
 
 **为什么悬浮球单独一种形态**：`shell.overlay` 是一个覆盖全屏的浮层容器，往里塞一个普通按钮会被当作 flex 子项排在某处，只有 `position: fixed` 才能真正「浮」在右下角。所以 `.cb-float` 用 fixed 定位 + `z-index: 9998`（低于面板的 99999，面板打开时压在悬浮球之上）。
 
+### 6.11 浮层隐藏：为什么只能按节点隐藏（v0.4.0）
+
+3.6 的位置门控、6.2 的控件隐藏、6.11 的浮层隐藏，这三件事经常被混为一谈。它们的差别是**寻址范围**：
+
+| | 作用对象 | 怎么找到它 | 能控制的范围 |
+|---|---|---|---|
+| 位置门控（6.10） | 我们自己的按钮 | 插槽内注册，`return null` 就是不渲染 | 只有我们自己的 12 个注册点 |
+| 控件隐藏（6.2） | 插槽锚点的**直接子元素** | `[data-slot^="conversation.input."]` 下的 children | 只在插槽里，body 上挂的一概看不见 |
+| 浮层隐藏（6.11） | 任何 `document.body` 上的节点 | 硬编码 CSS selector | 全页面，但每个 selector 都要人工登记 |
+
+#### 为什么浮层走不了插槽那条路
+
+`dsh-get-admin` 的按钮**在插槽之外**。看它的实现（`dsh-get-admin/lib/client.js:393-416`）：
+
+```js
+const SLOT = "conversation.input.dock"
+ctx.slots.inject(SLOT, () =>
+  ctx.slots.register({ name: SLOT, id: "get-admin-status", order: 60 }, AdminStatusLayer)
+)
+```
+
+它确实注册了一个插槽——但 `AdminStatusLayer` 这个 React 组件的唯一作用是**在挂载时往 `document.body` 追加一个浮层**，然后自己 `return null`。真正让人看见的那个圆形图标，是：
+
+```js
+root.id = LAYER_ID               // client.js:257
+document.body.appendChild(root)  // client.js:258
+```
+
+而 `LAYER_ID` 就是 `"get-admin-layer"`（`client.js:151`）。
+
+所以：**插槽里根本没有这个按钮**。你就算把 `conversation.input.dock` 下所有子元素全隐藏了，右下角那个图标也一个像素都不会动。必须直接对 `#get-admin-layer` 这个节点动手。
+
+#### `display:none!important` 压得住吗
+
+能，前提是对方没写内联 `!important`。CSS 优先级规则里，**内联样式（style 属性）高于任何外部选择器**，但 `!important` 声明可以反转这个顺序——`!important` 的内联 vs `!important` 的外部，外部赢了（因为作者样式表里 `!important` 的层叠顺序是「外部 important > 内联 important」在部分场景有例外，但常规浏览器实现里外部 `!important` 能压内联非 important，这是我们要的情形）。
+
+实测 `dsh-get-admin` 的 `applyState`（`client.js:290-313`）只改这些：
+
+```js
+button.disabled / button.style.opacity / button.style.cursor
+root.style.visibility = known ? "visible" : "hidden"   // 只改 visibility
+button.style.borderColor / button.style.background / button.style.filter
+img.src / img.alt / button.title
+```
+
+**从不写 `display`**。所以我们的 `display:none!important` 不会被它后续的状态更新冲掉——它每次 setState 只动 `visibility` 和几个颜色，不碰 `display`。
+
+反过来说：**如果对方哪天开始写内联 `display:...!important`，这套就失效了**。这是硬限制，见 9.1。
+
+#### observer 为什么要补标记
+
+浮层是懒挂载的：`dsh-get-admin` 只有在你**真的提权过**之后才会创建 `#get-admin-layer`。你勾上「管理员权限」时，节点可能压根还不存在。
+
+所以 `applyOverlays()` 的策略是**无条件 set/remove 属性和节点当前是否存在无关**——节点在就打标记，不在就静默跳过（返回的 `hit` 只统计真正打上标记的数量）。
+
+然后靠同一个 MutationObserver 兜底：`document.body` 一旦有子节点变动（对方刚 append 了浮层），60ms 后重跑一次：
+
+```js
+if (getHidden().size > 0) applyHidden(Array.from(getHidden()))
+if (getOverlays().size > 0) applyOverlays(Array.from(getOverlays()))   // v0.4.0
+```
+
+代价是每次 DOM 变动都要遍历一次 `OVERLAY_CATALOG`（2 个 selector），`querySelector` 走原生索引，量级可忽略。
+
+#### 为什么不能「自动发现所有浮层」
+
+技术上能做到（遍历 body 直接子元素，挑出 `position: fixed` 的），但**不能这么做**：
+
+1. **分不清承载容器和浮层**：`#dsh-session-manager-overlay-root` 也是 `position:fixed` 的 body 子节点，隐藏它 = 会话管理器整个失灵；
+2. **分不清临时节点**：复制到剪贴板的 `<textarea>`、下载用的 `<a>`、注入样式的 `<link>` 都是 body 直接子元素，转瞬即逝；
+3. **出错不可逆**：用户勾了「隐藏某个浮层」，结果对方插件正靠它工作——这种事故用户自己都排查不出来。
+
+所以 `OVERLAY_CATALOG` 是**人工登记的硬编码清单**，每一项都经过「来源插件 / selector / 隐藏代价」三问。加新项要改代码，这是有意的摩擦。
+
 ---
 
 ## 七、排错手册
 
-按「现象 → 原因 → 处置」写。13 条，覆盖绝大多数情况。
+按「现象 → 原因 → 处置」写。14 条，覆盖绝大多数情况。
 
 ### 1. 输入框右侧根本没有「⋯」
 
@@ -1196,9 +1379,31 @@ setTick(n => n + 1)   // 而不是 setAnchors(new Set(anchorSet))
 
 **处置**：先勾一个「铁定会出现」的位置（`sidebar.footer.action` 常驻 / `shell.overlay` 全局）验证插件本身是否正常，再把想要的勾回去。
 
+### 14. 勾了「管理员权限」但右下角图标还在（v0.4.0）
+
+**先查一件事**：调 `composer_butler_status`，看 `scan.overlayHits` 里 `id: "get-admin-layer"` 那条：
+
+```json
+{ "id": "get-admin-layer", "selector": "#get-admin-layer", "present": true, "hidden": true }
+```
+
+| `present` | `hidden` | 说明 | 处置 |
+|---|---|---|---|
+| `false` | `false` | **节点根本不存在**——你还没提权过，`dsh-get-admin` 没挂浮层 | 不是故障。提一次权（或点「＋」菜单那次安装）+ 提权助手起来之后再看 |
+| `true` | `false` | 节点在、但标记没打上 | 见下三条 |
+| `true` | `true` | 标记打上了但你还看得见 | 对方写了内联 `display:...!important`，压不住（见 9.1） |
+
+`present=true, hidden=false` 的三种原因：
+
+1. **refresh 之前勾的**：改完必须 **Ctrl+F5**，旧代码里没有 `applyOverlays`；
+2. **`dsh-get-admin` 后来重建了节点**：它每次 `applyState` 不重建根节点，但如果插件被热重载过，旧节点被替换、新节点没有标记——observer 会在 60ms 内补，仍不补就取消再勾一次；
+3. **selector 对不上**：对方改了 `LAYER_ID`（`dsh-get-admin/lib/client.js:151`）。这种情况只能改本插件代码（见 9.1），先到 Issue 报告。
+
+**兜底**：如果就是想让它消失，也可以在侧栏「插件」里直接停用 `dsh-get-admin`——但那样会丢掉提权能力，本插件只是隐藏图标、不影响该插件工作。
+
 ---
 
-## 八、FAQ（18 问）
+## 八、FAQ（20 问）
 
 **Q1：这是官方插件吗？**
 不是。这是第三方插件，基于 DSH 公开的 slot / bundle 机制实现，不改宿主源码。宿主升级可能让它失效，请留意版本发布说明。
@@ -1254,6 +1459,12 @@ BSD-3-Clause，可以改、可以分发，保留版权声明即可。改完建�
 **Q18：为什么「全部恢复」不把我的位置选择也重置？**
 因为它俩是两套数据：`hidden`（隐藏哪些官方控件）与 `anchors`（我们自己的按钮在哪）。「全部恢复」按字面意思只清隐藏清单。若连位置一起重置，你刚调好的布局会被一次误点毁掉。想重置位置，手动取消勾选即可。
 
+**Q19：把「管理员权限」图标藏了，我还怎么收回管理员权限？**
+两条路。① 「＋」菜单里还有一条「**取消管理员权限**」指令（`dsh-get-admin` 自己注册的，`dsh-get-admin/lib/client.js:420-434`），功能完全一样；② 到侧栏「插件」页把 `dsh-get-admin` 关掉。图标只是**入口之一**，不是唯一入口，隐藏它不损失能力——这也是为什么 3.7 里给它写的「代价」只是「多一层菜单」。
+
+**Q20：能不能把会话管理器那些弹窗也设成可隐藏？**
+不行，而且这是**有意**排除的。`dsh-session-manager` 的 `#dsh-session-manager-overlay-root` 是这个插件**全部弹窗的透明承载根**（`position:fixed; width:100%; height:100%; pointerEvents:none`）。它自己不可见、也不吃点击，所有对话框都挂在它里面。把它隐藏掉 = 会话管理器所有界面一次性失灵，而且用户完全看不出原因。它属于「承载容器」，不属于「可关闭浮层」。详见 [6.11](#611-浮层隐藏为什么只能按节点隐藏v040)。
+
 ---
 
 ## 九、已知限制与安全说明
@@ -1265,6 +1476,8 @@ BSD-3-Clause，可以改、可以分发，保留版权声明即可。改完建�
 | 只隐藏界面，不卸载 | 官方无卸载 API | 不解决（这是定位） |
 | 按钮位置只能从 9 个 list 型插槽里选 | `single` 型插槽已被官方占用，重复注册直接抛错 | 官方新增 list 型插槽才能扩 |
 | 只处理 `conversation.input.*` | 其他区域的 slot 结构未逐一验证 | 可扩展，需实测 |
+| 浮层隐藏只覆盖 2 个硬编码 selector | `OVERLAY_CATALOG` 是人工登记清单（见 6.11） | 对方改 id 就失效，需改代码 |
+| 浮层隐藏压不住内联 `!important` 的 `display` | 外部 `!important` 无法压过内联 `!important` | 不解决，只能请对方插件配合 |
 | 依赖官方 DOM 结构 | 没有官方可见性 API | 官方改结构就得跟着改 |
 | 身份指纹可能漂移 | 无稳定 id | 官方给 id 才能根治 |
 | 状态不跨机器同步 | 无云端 | 不解决（隐私优先） |
@@ -1305,13 +1518,15 @@ dsh-composer-butler/
     ├── 20261110-v2/          # v0.1.0 首发（README 全文）
     ├── 20261110-v3/          # v0.2.0
     ├── 20261110-v4/          # v0.2.1
-    └── 20261110-v5/          # v0.3.0（按钮位置自定义）
+    ├── 20261110-v5/          # v0.3.0（按钮位置自定义）
+    ├── 20261116-v6/          # v0.3.1（包名前缀改名）
+    └── 20261121-v7/          # v0.4.0（浮层隐藏）
 ```
 
 **运行期会出现（不在仓库里）**：
 
 ```
-├── state.json                # 你的隐藏清单
+├── state.json                # 你的隐藏清单 + 位置清单 + 浮层清单
 ├── scan.json                 # 界面侦察快照
 └── rules.json                # 预留规则表
 ```
@@ -1329,15 +1544,16 @@ npx --yes dsh-plugin-standard@2 . --json
 
 ### 10.3 手工核对（浏览器控制台）
 
-`lib/client.js` 末尾有 `exports.__test = { scanControls, identityOf, applyHidden }`，这是**构建期与人工核对用的内部导出，不是稳定 API**，随时可能改，不要写进其他插件。
+`lib/client.js` 末尾有 `exports.__test = { scanControls, identityOf, applyHidden, getAnchors, commitAnchors, ANCHOR_CATALOG, getOverlays, applyOverlays, commitOverlays, OVERLAY_CATALOG }`，这是**构建期与人工核对用的内部导出，不是稳定 API**，随时可能改，不要写进其他插件。
 
 实际核对建议：打开面板 → 点「重新扫描」→ 打开数据目录里的 `scan.json`，逐条对照：
 
 1. `slots[].slot` 是否覆盖你界面上看到的区域？
 2. `children[].text` / `ariaLabel` / `title` 是否与界面按钮对得上？
 3. `hidden: true` 的条目是否确实在界面上看不见？
+4. `overlayHits[].present` 与你在界面上看到的一致吗？（`present:false` 时那个浮层本来就不存在）
 
-三者一致，说明扫描与显隐都正常。
+四者一致，说明扫描与显隐都正常。
 
 ### 10.4 改代码的注意事项（踩过的坑）
 
@@ -1357,6 +1573,7 @@ npx --yes dsh-plugin-standard@2 . --json
 
 | 版本 | 日期 | 一句话 |
 |---|---|---|
+| **v0.4.0** | 2026-11-21 | 新增「其他插件浮层」隐藏：右下角常驻「管理员权限」（`dsh-get-admin`）与 CE 任务进度条（`dsh-ce-tools`）可一键隐藏，`state.json` 增 `overlays` 字段 |
 | **v0.3.1** | 2026-11-16 | 包名前缀 `@lanbaolu` → `@duma520`，HTTP 路由前缀同步变更（旧路由 404），功能零改动 |
 | **v0.3.0** | 2026-11-11 | 按钮位置可自定义：9 个位置任选（可多选、即时生效、持久化），新增右下角悬浮球；修复 `state.json` 并发写坏 |
 | **v0.2.1** | 2026-11-10 | 侧栏「更多」入口排到菜单最前（`order: -100`），修复插件详情页配置区空白（`ButlerPluginConfig` 未定义），README 勾选方向改正 |
@@ -1402,7 +1619,9 @@ BSD-3-Clause，见 [LICENSE](LICENSE)。Copyright (c) 2026, duma520。
       勾上 = 隐藏；取消勾选 = 显示
 位置：面板顶部「按钮显示位置」9 个位置可多选，勾上 = 该处出现「⋯」
       默认只勾「输入框底部工具行」；右下角悬浮球要自己勾
-救：  「全部恢复」= 一键全显示；搞崩了删 state.json
+浮层：面板中部「其他插件浮层」2 项（管理员权限 / CE 进度条），勾上 = 隐藏
+      默认都不勾；隐藏「管理员权限」后仍可用「＋」菜单「取消管理员权限」
+救：  「全部恢复」= 一键全显示（只清 hidden，不动位置与浮层）；搞崩了删 state.json
 查：  GET  /@duma520/dsh-composer-butler/api/info
       GET  /@duma520/dsh-composer-butler/api/state
       GET  /@duma520/dsh-composer-butler/api/scan
