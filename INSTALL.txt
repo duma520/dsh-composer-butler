@@ -1,0 +1,63 @@
+dsh-composer-butler v0.5.1 — 安装与快速上手
+================================================
+
+一句话：给你的 DSH 输入框工具栏和会话头部装一个「总开关面板」——逐项开关插件按钮的显隐，
+按钮可挂到 9 个位置任选，还能隐藏其他插件挂在页面上的常驻浮层；设置全部持久化，重启不丢。
+
+前置条件
+--------
+1. 已安装并能正常打开 DeepSeek Harness（DSH）的 Web GUI（桌面版或 Web 版 profile 均可）。
+2. Node.js 版本满足 package.json 的 engines：^22.19.0 或 >=24.0.0。
+
+三步安装
+--------
+第 1 步：拿到并解压发布包
+  从 https://github.com/duma520/dsh-composer-butler/releases 下载
+  dsh-composer-butler-v0.5.1.zip，解压得到 dsh-composer-butler-v0.5.1 目录。
+
+第 2 步：放进当前 profile 的 node_modules
+  以 desktop profile 为例（Web 版把 desktop 换成 web）：
+    mkdir "%USERPROFILE%\.dsh\profiles\desktop\node_modules\@duma520"
+    xcopy /E /I /Y "dsh-composer-butler-v0.5.1" "%USERPROFILE%\.dsh\profiles\desktop\node_modules\@duma520\dsh-composer-butler"
+  目录层级必须是 node_modules\@duma520\dsh-composer-butler，少一层都加载不到。
+
+第 3 步：在 profile 的 package.json 登记并重启
+  编辑 %USERPROFILE%\.dsh\profiles\desktop\package.json（改前先备份），两处都要加：
+    "dependencies": { "@duma520/dsh-composer-butler": "0.5.1" }
+    "bundles":      [ "@duma520/dsh-composer-butler" ]
+  两处缺一不可：dependencies 防止被包管理清掉，bundles 才真正让 DSH 装配它。
+  然后完全退出 DSH 进程并重新启动，浏览器按 Ctrl+F5 强制刷新。
+
+验证：输入框右侧出现「⋯」按钮即安装成功；点开可看到管理面板。
+
+快速上手
+--------
+- 点「⋯」打开面板，勾选想隐藏的输入框/会话头部控件，立即生效并写入 state.json。
+- 面板里的「按钮显示位置」可把「⋯」本身挂到 9 个候选位置之一。
+- 「其他插件浮层」分区可隐藏右下角「管理员权限」与 CE 任务进度条（默认不勾）。
+- 勾错了再取消勾选即可；刷新页面后隐藏仍生效。
+
+配置与数据路径
+--------------
+- 数据目录默认 = 本插件包根目录，运行期生成 state.json（隐藏清单/位置/浮层）、
+  scan.json（最近一次扫描结果）、rules.json（可选规则）。
+  三者已在 .gitignore 中，不会入库。
+- 自定义数据目录：在 profile 的 cordis.patch.yml 里给本插件 config 加 dataDir，
+  必须是绝对路径，例如：
+    dataDir: 'D:\dsh-data\composer-butler'
+- 联调排查：调用 composer_butler_status 工具可看到 dataDir、scan、state。
+
+卸载
+----
+1. 从 profile 的 package.json 中移除 dependencies 与 bundles 里的
+   "@duma520/dsh-composer-butler"。
+2. 删除 profile 的 node_modules\@duma520\dsh-composer-butler。
+   若该目录是开发用的 junction/符号链接，只能先 rmdir 删链接本身，切勿递归删除，
+   否则会连带删掉源码目录。
+3. 重启 DSH，按 Ctrl+F5 刷新。
+4. 可选：删除数据目录中的 state.json / scan.json / rules.json。
+
+许可
+----
+AGPL-3.0，详见发布包内 LICENSE。Copyright (c) 2026, duma520。
+完整说明请阅读 README.md 与 避坑指南.md。
