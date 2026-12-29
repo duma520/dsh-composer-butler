@@ -2,7 +2,7 @@
 
 > **一句话**：给你的 DSH 输入框工具栏装一个「总开关面板」——把那些你可能一年用一次、却天天占着地方的按钮收起来，想用的时候一条命令全放回来。
 
-[![版本](https://img.shields.io/badge/version-0.5.0-blue)](https://github.com/duma520/dsh-composer-butler/releases)
+[![版本](https://img.shields.io/badge/version-0.5.1-blue)](https://github.com/duma520/dsh-composer-butler/releases)
 [![许可](https://img.shields.io/badge/license-BSD--3--Clause-green)](LICENSE)
 [![平台](https://img.shields.io/badge/platform-DSH%20Web%20GUI-purple)](https://github.com/duma520/dsh-composer-butler)
 [![构建](https://img.shields.io/badge/build-%E9%9B%B6%E6%9E%84%E5%BB%BA-brightgreen)](https://github.com/duma520/dsh-composer-butler)
@@ -1770,6 +1770,7 @@ npx --yes dsh-plugin-standard@2 . --json
 
 | 版本 | 日期 | 一句话 |
 |---|---|---|
+| **v0.5.1** | 2026-12-13 | 修复 `composer_butler_status` 工具的 `parameters: {}` 被上游判为非法 JSON Schema、导致整轮对话 `INVALID_REQUEST` 的问题；改为合法空对象 Schema `{ type: 'object', properties: {} }` |
 | **v0.5.0** | 2026-11-21 | 可隐藏范围扩到会话头部：`conversation.session.header.actions` / `.utilities` 里的控件（★📅🛡🔗≡🗑 整组、后台任务、M.O. 工作流、标准模式）也能勾选隐藏；头部改用 class 优先的身份链，修掉文本漂移导致的勾选失效 |
 | **v0.4.0** | 2026-11-21 | 新增「其他插件浮层」隐藏：右下角常驻「管理员权限」（`dsh-get-admin`）与 CE 任务进度条（`dsh-ce-tools`）可一键隐藏，`state.json` 增 `overlays` 字段 |
 | **v0.3.1** | 2026-11-16 | 包名前缀 `@lanbaolu` → `@duma520`，HTTP 路由前缀同步变更（旧路由 404），功能零改动 |
